@@ -12,6 +12,63 @@ function App() {
   const [showCart, setShowCart] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [user, setUser] = useState(null);
+  const [message, setMessage] = useState("");
+
+  // --- Проверка авторизации при загрузке ---
+  useEffect(() => {
+    fetch("http://127.0.0.1:5000/user", { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.logged_in) setUser(data.username);
+      });
+  }, []);
+
+  // --- Регистрация ---
+  const register = async (e) => {
+    e.preventDefault();
+    const res = await fetch("http://127.0.0.1:5000/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json();
+    setMessage(data.message);
+    if (data.status === "ok") {
+      setUser(username);
+      setShowAuth(false);
+    }
+  };
+
+  // --- Вход ---
+  const login = async (e) => {
+    e.preventDefault();
+    const res = await fetch("http://127.0.0.1:5000/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json();
+    setMessage(data.message);
+    if (data.status === "ok") {
+      setUser(username);
+      setShowAuth(false);
+    }
+  };
+
+  // --- Выход ---
+  const logout = async () => {
+    await fetch("http://127.0.0.1:5000/logout", {
+      method: "POST",
+      credentials: "include",
+    });
+    setUser(null);
+    setMessage("Вы вышли из системы");
+  };
 
   // --- Товары ---
   const products = [
@@ -25,7 +82,6 @@ function App() {
     p.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  // --- Управление корзиной ---
   const addToCart = (product) => setCart([...cart, product]);
 
   const removeFromCart = (index) => {
@@ -35,13 +91,6 @@ function App() {
   };
 
   const total = cart.reduce((sum, item) => sum + item.price, 0);
-
-  // --- Обработчик авторизации ---
-  const handleAuthSubmit = (e) => {
-    e.preventDefault();
-    alert(isRegister ? 'Регистрация успешна!' : 'Вход выполнен!');
-    setShowAuth(false);
-  };
 
   // --- Анимированный фон ---
   useEffect(() => {
@@ -86,7 +135,7 @@ function App() {
     return () => document.body.removeChild(canvas);
   }, []);
 
-  // --- JSX разметка ---
+  // --- JSX ---
   return (
     <div className="container">
       {/* 🔝 Хедер */}
@@ -98,8 +147,16 @@ function App() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+
         <div style={{ display: "flex", gap: "10px" }}>
-          <button onClick={() => setShowAuth(true)}>🔑 Войти</button>
+          {user ? (
+            <>
+              <span style={{ color: "white" }}>Привет, {user}!</span>
+              <button onClick={logout}>🚪 Выйти</button>
+            </>
+          ) : (
+            <button onClick={() => setShowAuth(true)}>🔑 Войти</button>
+          )}
           <button onClick={() => setShowCart(true)}>🛒 Корзина ({cart.length})</button>
         </div>
       </div>
@@ -151,10 +208,21 @@ function App() {
         <div className="cart-overlay" onClick={() => setShowAuth(false)}>
           <div className="auth-modal" onClick={(e) => e.stopPropagation()}>
             <h2>{isRegister ? "Регистрация" : "Вход"}</h2>
-            <form onSubmit={handleAuthSubmit}>
-              <input type="email" placeholder="Email" required />
-              <input type="password" placeholder="Пароль" required />
-              {isRegister && <input type="password" placeholder="Повторите пароль" required />}
+            <form onSubmit={isRegister ? register : login}>
+              <input
+                type="text"
+                placeholder="Имя пользователя"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+              />
+              <input
+                type="password"
+                placeholder="Пароль"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
               <button type="submit">
                 {isRegister ? "Зарегистрироваться" : "Войти"}
               </button>
@@ -168,6 +236,7 @@ function App() {
                 {isRegister ? "Войти" : "Регистрация"}
               </span>
             </p>
+            {message && <p style={{ color: "yellow" }}>{message}</p>}
           </div>
         </div>
       )}
